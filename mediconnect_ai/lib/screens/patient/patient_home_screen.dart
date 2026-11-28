@@ -75,6 +75,7 @@ class PatientHomeScreen extends StatelessWidget {
             key: ValueKey(
               '${hospitalProv.selectedHospital.id}-${hospitalProv.selectedHospital.name}',
             ),
+            isExpanded: true,
             initialValue: hospitalProv.selectedHospital.id,
             decoration: const InputDecoration(
               labelText: 'Selected Hospital & Branch',
