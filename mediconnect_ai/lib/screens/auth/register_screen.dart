@@ -5,6 +5,7 @@ import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/hospital_provider.dart';
 import '../../widgets/demo_banner.dart';
+import '../../widgets/server_config_button.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -123,6 +124,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 },
                 child: const Text('Continue in Demo Mode'),
               ),
+              const SizedBox(height: 8),
+              const ServerConfigButton(),
             ],
           ),
         ),

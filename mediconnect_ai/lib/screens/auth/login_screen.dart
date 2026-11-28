@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/booking_provider.dart';
 import '../../providers/hospital_provider.dart';
 import '../../widgets/demo_banner.dart';
+import '../../widgets/server_config_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -134,7 +135,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: _handleDemoSignIn,
                 child: const Text('Quick Demo Patient Login'),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              const Center(child: ServerConfigButton()),
+              const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

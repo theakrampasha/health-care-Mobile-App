@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import '../config/api_config.dart';
 import '../services/auth_service.dart';
 
 enum UserRole { patient, doctor, receptionist, hospitalAdmin, superAdmin }
@@ -66,7 +67,7 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       _errorMessage = e.response?.data is Map
           ? (e.response!.data['message']?.toString() ?? 'Login failed')
-          : 'Backend unreachable (${e.message})';
+          : 'Cannot reach backend at ${ApiConfig.baseUrl}. Start Spring Boot on port 8080 and set Server IP for a physical phone, or use Demo Mode.';
       notifyListeners();
       return false;
     }
@@ -106,7 +107,7 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       _errorMessage = e.response?.data is Map
           ? (e.response!.data['message']?.toString() ?? 'Registration failed')
-          : 'Backend unreachable (${e.message})';
+          : 'Cannot reach backend at ${ApiConfig.baseUrl}. Start Spring Boot on port 8080 and set Server IP for a physical phone, or tap Continue in Demo Mode.';
       notifyListeners();
       return false;
     }

@@ -21,6 +21,7 @@ class AiChatApiService {
     required String language,
     int? patientId,
   }) async {
+    _dio.options.baseUrl = ApiConfig.aiBaseUrl;
     final res = await _dio.post<Map<String, dynamic>>(
       '/ai/chat',
       data: {
