@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import '../config/api_config.dart';
 
-class ServerConfigButton extends StatelessWidget {
+class ServerConfigButton extends StatefulWidget {
   const ServerConfigButton({super.key});
 
-  void _openDialog(BuildContext context) {
+  @override
+  State<ServerConfigButton> createState() => _ServerConfigButtonState();
+}
+
+class _ServerConfigButtonState extends State<ServerConfigButton> {
+  void _openDialog() {
     final controller = TextEditingController(text: ApiConfig.currentHost);
     showDialog<void>(
       context: context,
@@ -15,7 +20,7 @@ class ServerConfigButton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '• Emulator: 10.0.2.2\n• USB (adb reverse): 127.0.0.1\n• Same Wi-Fi: PC IPv4 (e.g. 192.168.42.92)',
+              '• Same Wi-Fi: 192.168.42.92\n• Emulator: 10.0.2.2\n• USB (adb reverse): 127.0.0.1',
               style: TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -31,21 +36,28 @@ class ServerConfigButton extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () {
-              ApiConfig.setServerHost('127.0.0.1');
+              ApiConfig.setServerHost('10.0.2.2');
+              setState(() {});
               Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Server set to 127.0.0.1 (USB)')),
-              );
             },
-            child: const Text('USB (127.0.0.1)'),
+            child: const Text('Emulator'),
+          ),
+          TextButton(
+            onPressed: () {
+              ApiConfig.setServerHost('127.0.0.1');
+              setState(() {});
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('USB'),
           ),
           FilledButton(
             onPressed: () {
               ApiConfig.setServerHost(controller.text);
+              setState(() {});
               Navigator.of(ctx).pop();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                    content: Text('Server host updated: ${ApiConfig.baseUrl}')),
+                    content: Text('Server updated: ${ApiConfig.baseUrl}')),
               );
             },
             child: const Text('Save'),
@@ -58,7 +70,7 @@ class ServerConfigButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextButton.icon(
-      onPressed: () => _openDialog(context),
+      onPressed: _openDialog,
       icon: const Icon(Icons.settings_ethernet_rounded, size: 18),
       label: Text('Server: ${ApiConfig.currentHost}'),
     );

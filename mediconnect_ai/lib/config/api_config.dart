@@ -3,12 +3,12 @@ class ApiConfig {
 
   static const String _defaultBackendUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8080/api/v1',
+    defaultValue: 'http://192.168.42.92:8080/api/v1',
   );
 
   static const String _defaultAiUrl = String.fromEnvironment(
     'AI_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000/api/v1',
+    defaultValue: 'http://192.168.42.92:8000/api/v1',
   );
 
   static String _runtimeHostOverride = '';
@@ -23,7 +23,7 @@ class ApiConfig {
 
   static String get currentHost {
     if (_runtimeHostOverride.isNotEmpty) return _runtimeHostOverride;
-    return Uri.tryParse(_defaultBackendUrl)?.host ?? '10.0.2.2';
+    return Uri.tryParse(_defaultBackendUrl)?.host ?? '192.168.42.92';
   }
 
   static void setServerHost(String host) {
