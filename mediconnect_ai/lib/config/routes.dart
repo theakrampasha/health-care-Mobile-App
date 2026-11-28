@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../screens/admin/ai_command_center_screen.dart';
 import '../screens/ai_assistant/ai_chat_screen.dart';
 import '../screens/ai_assistant/ai_voice_screen.dart';
 import '../screens/auth/login_screen.dart';
@@ -87,6 +88,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/patient/ai-voice',
       builder: (context, state) => const AiVoiceScreen(),
+    ),
+    GoRoute(
+      path: '/admin/ai-center',
+      builder: (context, state) => const AiCommandCenterScreen(),
     ),
   ],
 );

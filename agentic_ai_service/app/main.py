@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from .backend_client import BackendClient
+from .channels import create_channels_router
 from .graph import build_agent_graph
 from .schemas import ChatRequest, ChatResponse
 from .state_store import StateStore
@@ -12,6 +13,7 @@ app = FastAPI(
 state_store = StateStore()
 backend_client = BackendClient()
 agent_graph = build_agent_graph(backend_client)
+app.include_router(create_channels_router(agent_graph, state_store))
 
 
 @app.get("/health")

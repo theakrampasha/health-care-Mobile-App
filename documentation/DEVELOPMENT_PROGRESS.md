@@ -1,31 +1,23 @@
 # MediConnect AI — Development Progress
 
-## Phase 1: Architecture & Project Initialization — COMPLETED
-- Inspected existing Flutter project (`mediconnect_ai`, `com.akram.mediconnect_ai`) and verified toolchain.
-- Created complete SRS, ER architecture, navigation flow, Agentic AI architecture, tool specs, automation workflows, API specs, and UI design system.
+## Phase 1–6 — COMPLETED
+- Architecture, Flutter UI Foundation (`mediconnect_ai`), Spring Boot + MySQL + Flyway (`backend`), Android API Integration, FastAPI + LangGraph Agentic AI (`agentic_ai_service`), and Configurable Automation Engine (`V3__automation_engine.sql`).
 
-## Phase 2: Flutter UI Foundation — COMPLETED
-- Implemented Material 3 Light/Dark theme, GoRouter navigation, Auth & Onboarding, Patient Dashboard, Doctor Search & Booking, QR Pass, AI Chat UI, and AI Voice Assistant UI.
-- Verified `flutter analyze` (0 issues) and `flutter test` (1/1 passed).
+## Phase 7: Voice & Omnichannel Communication — COMPLETED
+- Added `app/channels.py` in `agentic_ai_service/`:
+  - Meta WhatsApp Cloud API webhook verification (`GET /api/v1/webhooks/whatsapp`), HMAC-SHA256 signature validation, duplicate `message_id` deduplication, text/voice-note routing, and unconfigured-credential guard (never simulates live delivery).
+  - Telephony adapter (`POST /api/v1/webhooks/telephony`) with AI disclosure at call start and consent-gated recording.
+  - In-app multilingual voice turn endpoint (`POST /api/v1/ai/voice/turn`).
 
-## Phase 3: Hospital Backend (Spring Boot + MySQL + Flyway) — COMPLETED
-- Initialized Spring Boot `3.4.1` (Java 17) Maven project in `backend/`.
-- Created Flyway migrations (`V1__init_schema.sql`, `V2__seed_demo_data.sql`), JWT/RBAC security, Swagger docs, and transactional appointment booking (`PESSIMISTIC_WRITE` + idempotency keys).
-- Verified `mvn test` (1/1 passed).
+## Phase 8: Advanced Hospital Functionality — COMPLETED
+- Added Flyway migration `V4__clinical_billing_knowledge.sql` (`consultations`, `prescriptions`, `prescription_items`, `invoices`, `payments`, `feedback`, `subscriptions`, `knowledge_documents`, `ai_escalations`).
+- Implemented `PrescriptionController` (AI draft requires explicit doctor approval), `BillingController` (offline + Razorpay HMAC-SHA256 verification), and `AnalyticsAndAdminController` (Command Center metrics, knowledge docs, subscriptions).
+- Added `AiCommandCenterScreen` in `mediconnect_ai/lib/screens/admin/ai_command_center_screen.dart` (`/admin/ai-center`).
 
-## Phase 4: Android Backend Integration — COMPLETED
-- Added `ApiConfig`, `ApiClient`, `AuthService`, `HospitalApiService`, and `BookingApiService` in `mediconnect_ai/`.
-- Verified `flutter analyze` (0 issues) and `flutter test` (1/1 passed).
+## Phase 9: Testing & Security Verification — COMPLETED
+- Python `pytest -v`: **7 passed** (health, prompt injection, urgent medical escalation + pause, WhatsApp webhook verification, duplicate webhook dedup, HMAC rejection, telephony AI disclosure & clinical guardrail).
+- Spring Boot `mvn test`: **5 passed** (Flyway V1–V4, double-booking prevention, automation & waiting list offer, cross-hospital isolation, 5-thread concurrent slot race, Razorpay signature verification).
+- Flutter `flutter analyze` & `flutter test`: **0 issues**, **1/1 passed**.
 
-## Phase 5: Agentic AI Service (Python FastAPI + LangGraph) — COMPLETED
-- Created Python `.venv` in `agentic_ai_service/` with FastAPI, LangGraph, Redis/memory state, prompt-injection & medical-safety guardrails, and Flutter AI Chat integration.
-- Verified `pytest -v` (3/3 passed) and `flutter analyze` / `flutter test`.
-
-## Phase 6: Automation Engine — COMPLETED
-- Added Flyway migration `V3__automation_engine.sql` (`automation_rules`, `automation_executions`, `automation_failures`, `notifications`, seeded hospital rules).
-- Implemented `AutomationEngineService`, `AutomationScheduler` (hourly reminder check + daily closing report), `AutomationController`, and `WaitingListController`.
-- Wired `AppointmentService` to dispatch `APPOINTMENT_CREATED` (confirmation notification) and `APPOINTMENT_SLOT_RELEASED` (waiting list backfill offer).
-- Verified `mvn test` (`Tests run: 2, Failures: 0, Errors: 0`).
-
-## Phase 7: Voice & Omnichannel Communication — NEXT
-- Implement WhatsApp Cloud API webhook + verification, voice note & telephony adapters, and human conversation takeover.
+## Phase 10: Deployment & Release Packaging — NEXT
+- Dockerfiles, `docker-compose.yml`, production `.env.example`, backup scripts, and Android release APK / App Bundle.
