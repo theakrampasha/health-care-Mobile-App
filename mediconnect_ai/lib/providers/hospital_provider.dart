@@ -199,7 +199,17 @@ class HospitalProvider extends ChangeNotifier {
   }
 
   Future<void> addDoctor(DoctorModel doctor) async {
+    if (!_departments.any((d) => d.name == doctor.department)) {
+      _departments.add(DepartmentModel(
+        id: 'dept-${DateTime.now().millisecondsSinceEpoch}',
+        name: doctor.department,
+        iconName: 'medical',
+        doctorCount: 1,
+        isActive: true,
+      ));
+    }
     _doctors.insert(0, doctor);
+    _recomputeDepartmentCounts();
     _lastUpdated = DateTime.now();
     await _persistDemoState();
     notifyListeners();
@@ -209,6 +219,7 @@ class HospitalProvider extends ChangeNotifier {
     final idx = _doctors.indexWhere((d) => d.id == updated.id);
     if (idx == -1) return;
     _doctors[idx] = updated;
+    _recomputeDepartmentCounts();
     _lastUpdated = DateTime.now();
     await _persistDemoState();
     notifyListeners();
@@ -221,9 +232,19 @@ class HospitalProvider extends ChangeNotifier {
       isActive: active,
       isAvailableToday: active ? _doctors[idx].isAvailableToday : false,
     );
+    _recomputeDepartmentCounts();
     _lastUpdated = DateTime.now();
     await _persistDemoState();
     notifyListeners();
+  }
+
+  void _recomputeDepartmentCounts() {
+    _departments = _departments.map((dept) {
+      final count = _doctors
+          .where((d) => d.isActive && d.department == dept.name)
+          .length;
+      return dept.copyWith(doctorCount: count);
+    }).toList();
   }
 
   Future<void> resetDemoData() async {

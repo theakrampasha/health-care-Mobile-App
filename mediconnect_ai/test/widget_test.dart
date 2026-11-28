@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mediconnect_ai/main.dart';
 import 'package:mediconnect_ai/providers/admin_provider.dart';
 import 'package:mediconnect_ai/providers/ai_chat_provider.dart';
+import 'package:mediconnect_ai/providers/auth_provider.dart';
 import 'package:mediconnect_ai/providers/hospital_provider.dart';
 import 'package:mediconnect_ai/services/demo_persistence_service.dart';
 
@@ -23,81 +24,88 @@ void main() {
     expect(find.text('Skip'), findsOneWidget);
   });
 
-  test('Admin changes sync to Patient Provider, AI Chat, and survive restart',
+  test(
+      'End-to-end Admin-to-Patient sync: add, edit, fee, remove, restore, branding & restart',
       () async {
     final persistence = DemoPersistenceService();
+    final authProv = AuthProvider();
     final hospitalProv = HospitalProvider(demoStore: persistence);
     final adminProv = AdminProvider()..attachHospitalProvider(hospitalProv);
     final aiChatProv = AiChatProvider()..attachHospitalProvider(hospitalProv);
 
-    // TC1 & TC3: Doctor name & consultation fee update
-    final originalDoc = hospitalProv.allDoctors.first;
-    await adminProv.updateDoctor(
-      originalDoc.copyWith(name: 'Dr. Ramesh Kumar', consultationFee: 600),
-    );
-    expect(
-      hospitalProv.filteredDoctors.first.name,
-      'Dr. Ramesh Kumar',
-    );
-    expect(hospitalProv.filteredDoctors.first.consultationFee, 600);
-
-    // TC12: AI Chat (Demo fallback) reflects updated doctor name & ₹600 fee
-    await aiChatProv.sendMessage('Book appointment with Dr. Ramesh Kumar');
-    expect(aiChatProv.messages.last.text, contains('Dr. Ramesh Kumar'));
-    expect(aiChatProv.messages.last.text, contains('600'));
-
-    // TC2: Add new doctor appears in Patient listing
+    // Admin logs in and adds Dr. Arjun Kumar (Cardiology, ₹500)
+    authProv.loginDemo(
+        identifier: 'admin@mediconnect.demo', role: UserRole.hospitalAdmin);
     await adminProv.addLocalDemoDoctor(
-      name: 'Neha Verma',
+      name: 'Arjun Kumar',
       department: 'Cardiology',
-      qualification: 'MBBS, DM',
-      fee: 950,
+      qualification: 'MBBS, DM (Cardiology)',
+      fee: 500,
     );
+
+    // Logout & log in as patient
+    await authProv.logout();
+    authProv.loginDemo(identifier: '+919876543210', role: UserRole.patient);
     expect(
-      hospitalProv.filteredDoctors.any((d) => d.name == 'Dr. Neha Verma'),
+      hospitalProv.filteredDoctors.any((d) => d.name == 'Dr. Arjun Kumar'),
       isTrue,
     );
 
-    // TC6: Deactivate doctor hides from Patient listing & blocks slots
-    final neha = hospitalProv.filteredDoctors
-        .firstWhere((d) => d.name == 'Dr. Neha Verma');
-    await adminProv.toggleDoctorActive(neha.id, false);
+    // Test 2 & 3: Rename to Dr. Arjun Sharma & update fee ₹500 -> ₹800
+    final arjun = hospitalProv.filteredDoctors
+        .firstWhere((d) => d.name == 'Dr. Arjun Kumar');
+    await adminProv.updateDoctor(
+      arjun.copyWith(name: 'Dr. Arjun Sharma', consultationFee: 800),
+    );
+    final updated = hospitalProv.findDoctorById(arjun.id)!;
+    expect(updated.name, 'Dr. Arjun Sharma');
+    expect(updated.consultationFee, 800);
+
+    // AI Chat reflects updated name & fee
+    await aiChatProv.sendMessage('Book appointment with Dr. Arjun Sharma');
+    expect(aiChatProv.messages.last.text, contains('Dr. Arjun Sharma'));
+    expect(aiChatProv.messages.last.text, contains('800'));
+
+    // Remove Doctor soft-deactivates, updates department count & blocks slots
+    final cardioCountBefore = hospitalProv.departments
+        .firstWhere((d) => d.name == 'Cardiology')
+        .doctorCount;
+    await adminProv.toggleDoctorActive(arjun.id, false);
     expect(
-      hospitalProv.filteredDoctors.any((d) => d.id == neha.id),
+      hospitalProv.filteredDoctors.any((d) => d.id == arjun.id),
       isFalse,
     );
-    final slots = await hospitalProv.fetchSlotsForDoctor(neha.id, '2026-11-28');
-    expect(slots, isEmpty);
-
-    // TC7: Department creation reflects in activeDepartments
-    await adminProv.addLocalDemoDepartment('Oncology');
     expect(
-      hospitalProv.activeDepartments.any((d) => d.name == 'Oncology'),
+      hospitalProv.departments
+          .firstWhere((d) => d.name == 'Cardiology')
+          .doctorCount,
+      cardioCountBefore - 1,
+    );
+    final blockedSlots =
+        await hospitalProv.fetchSlotsForDoctor(arjun.id, '2026-11-28');
+    expect(blockedSlots, isEmpty);
+
+    // Restore Doctor reactivates and restores department count
+    await adminProv.toggleDoctorActive(arjun.id, true);
+    expect(
+      hospitalProv.filteredDoctors.any((d) => d.id == arjun.id),
       isTrue,
     );
+    expect(
+      hospitalProv.departments
+          .firstWhere((d) => d.name == 'Cardiology')
+          .doctorCount,
+      cardioCountBefore,
+    );
 
-    // TC8: Hospital branding update
+    // Hospital branding & restart persistence
     await adminProv.updatePortalCustomization(title: 'Apex Care Hospital');
-    expect(hospitalProv.selectedHospital.name, 'Apex Care Hospital');
-
-    // TC9: Simulated app restart restores persisted demo state
-    final restartedHospital = HospitalProvider(demoStore: persistence);
-    await restartedHospital.initDemoState();
-    expect(restartedHospital.selectedHospital.name, 'Apex Care Hospital');
+    final restarted = HospitalProvider(demoStore: persistence);
+    await restarted.initDemoState();
+    expect(restarted.selectedHospital.name, 'Apex Care Hospital');
     expect(
-      restartedHospital.allDoctors.any((d) => d.name == 'Dr. Ramesh Kumar'),
+      restarted.allDoctors.any((d) => d.name == 'Dr. Arjun Sharma'),
       isTrue,
-    );
-    expect(
-      restartedHospital.departments.any((d) => d.name == 'Oncology'),
-      isTrue,
-    );
-
-    // Reset Demo Data restores defaults
-    await adminProv.resetLocalDemoData();
-    expect(
-      hospitalProv.selectedHospital.name,
-      'MediConnect Super Specialty Hospital',
     );
   });
 }

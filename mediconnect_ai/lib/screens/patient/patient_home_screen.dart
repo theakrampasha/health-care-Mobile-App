@@ -34,7 +34,8 @@ class PatientHomeScreen extends StatelessWidget {
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
             Text(
-              hospitalProv.selectedHospital.branchName,
+              hospitalProv.selectedHospital.name,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context)
                   .textTheme
                   .bodySmall
@@ -71,6 +72,9 @@ class PatientHomeScreen extends StatelessWidget {
 
           // Hospital Selector
           DropdownButtonFormField<String>(
+            key: ValueKey(
+              '${hospitalProv.selectedHospital.id}-${hospitalProv.selectedHospital.name}',
+            ),
             initialValue: hospitalProv.selectedHospital.id,
             decoration: const InputDecoration(
               labelText: 'Selected Hospital & Branch',

@@ -1,7 +1,9 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../../config/theme.dart';
+import '../../providers/hospital_provider.dart';
 import '../../widgets/status_badge.dart';
 
 enum VoiceState { listening, processing, speaking }
@@ -40,18 +42,20 @@ class _AiVoiceScreenState extends State<AiVoiceScreen>
     super.dispose();
   }
 
-  void _cycleDemoState() {
+  void _cycleDemoState(String doctorName, String slotLabel) {
     setState(() {
       if (_voiceState == VoiceState.listening) {
         _voiceState = VoiceState.processing;
-        _transcript = '"Yes, please confirm 4:00 PM with Dr. Ananya Rao"';
+        _transcript = '"Yes, please confirm $slotLabel with $doctorName"';
       } else if (_voiceState == VoiceState.processing) {
         _voiceState = VoiceState.speaking;
         _aiResponse =
-            'Your appointment with Dr. Ananya Rao at 4:00 PM is confirmed (Demo). Token C-18.';
+            'Your appointment with $doctorName at $slotLabel is confirmed (Demo). Token C-18.';
         _showBookedCard = true;
       } else {
         _voiceState = VoiceState.listening;
+        _aiResponse =
+            'I found $doctorName available at $slotLabel today. Shall I confirm?';
         _showBookedCard = false;
       }
     });
@@ -70,6 +74,13 @@ class _AiVoiceScreenState extends State<AiVoiceScreen>
 
   @override
   Widget build(BuildContext context) {
+    final activeDocs = context.watch<HospitalProvider>().filteredDoctors;
+    final activeDoc = activeDocs.isNotEmpty ? activeDocs.first : null;
+    final docName = activeDoc?.name ?? 'No active doctor';
+    final docSlot = (activeDoc != null && activeDoc.availableSlots.isNotEmpty)
+        ? activeDoc.availableSlots.first
+        : '4:00 PM';
+
     return Scaffold(
       backgroundColor: AppTheme.darkBackground,
       appBar: AppBar(
@@ -103,7 +114,7 @@ class _AiVoiceScreenState extends State<AiVoiceScreen>
 
               // Animated AI Orb
               GestureDetector(
-                onTap: _cycleDemoState,
+                onTap: () => _cycleDemoState(docName, docSlot),
                 child: AnimatedBuilder(
                   animation: _orbController,
                   builder: (context, child) {
@@ -212,9 +223,9 @@ class _AiVoiceScreenState extends State<AiVoiceScreen>
                   child: ListTile(
                     leading: const Icon(Icons.check_circle_rounded,
                         color: AppTheme.success),
-                    title: const Text(
-                      'Confirmed: Dr. Ananya Rao • 4:00 PM',
-                      style: TextStyle(color: Colors.white),
+                    title: Text(
+                      'Confirmed: $docName • $docSlot',
+                      style: const TextStyle(color: Colors.white),
                     ),
                     subtitle: const Text(
                       'Token C-18 (Demo)',
@@ -240,7 +251,7 @@ class _AiVoiceScreenState extends State<AiVoiceScreen>
                     heroTag: 'sim',
                     backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white,
-                    onPressed: _cycleDemoState,
+                    onPressed: () => _cycleDemoState(docName, docSlot),
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Simulate Step'),
                   ),
