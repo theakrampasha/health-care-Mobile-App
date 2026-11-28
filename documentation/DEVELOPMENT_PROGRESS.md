@@ -11,18 +11,21 @@
 ## Phase 3: Hospital Backend (Spring Boot + MySQL + Flyway) — COMPLETED
 - Initialized Spring Boot `3.4.1` (Java 17) Maven project in `backend/`.
 - Created Flyway migrations (`V1__init_schema.sql`, `V2__seed_demo_data.sql`), JWT/RBAC security, Swagger docs, and transactional appointment booking (`PESSIMISTIC_WRITE` + idempotency keys).
-- Verified `mvn test` (`Tests run: 1, Failures: 0, Errors: 0`).
+- Verified `mvn test` (1/1 passed).
 
 ## Phase 4: Android Backend Integration — COMPLETED
-- Added `ApiConfig`, `ApiClient` (`Dio` + `FlutterSecureStorage`), `AuthService`, `HospitalApiService`, and `BookingApiService`.
-- Connected `AuthProvider`, `HospitalProvider`, `BookingProvider`, and patient screens with live Spring Boot APIs and Demo Mode fallback.
+- Added `ApiConfig`, `ApiClient`, `AuthService`, `HospitalApiService`, and `BookingApiService` in `mediconnect_ai/`.
 - Verified `flutter analyze` (0 issues) and `flutter test` (1/1 passed).
 
 ## Phase 5: Agentic AI Service (Python FastAPI + LangGraph) — COMPLETED
-- Created Python `.venv` in `agentic_ai_service/` with FastAPI, Uvicorn, LangGraph, Redis, httpx, and Pytest.
-- Implemented prompt-injection & medical-safety guardrails (`guardrails.py`), Redis/memory session state (`state_store.py`), scoped Spring Boot `BackendClient` (`backend_client.py`), and LangGraph `StateGraph` (`graph.py`) with Supervisor, Availability, Appointment, Escalation, and Receptionist nodes.
-- Connected Flutter `AiChatProvider` to `AiChatApiService` (`/api/v1/ai/chat`).
-- Verified `pytest -v` (`3 passed`) and `flutter analyze` (0 issues) + `flutter test` (1/1 passed).
+- Created Python `.venv` in `agentic_ai_service/` with FastAPI, LangGraph, Redis/memory state, prompt-injection & medical-safety guardrails, and Flutter AI Chat integration.
+- Verified `pytest -v` (3/3 passed) and `flutter analyze` / `flutter test`.
 
-## Phase 6: Automation Engine — NEXT
-- Implement configurable automation rules, triggers, reminders, waiting list backfill, doctor leave rescheduling, queue automation, and daily operational reports.
+## Phase 6: Automation Engine — COMPLETED
+- Added Flyway migration `V3__automation_engine.sql` (`automation_rules`, `automation_executions`, `automation_failures`, `notifications`, seeded hospital rules).
+- Implemented `AutomationEngineService`, `AutomationScheduler` (hourly reminder check + daily closing report), `AutomationController`, and `WaitingListController`.
+- Wired `AppointmentService` to dispatch `APPOINTMENT_CREATED` (confirmation notification) and `APPOINTMENT_SLOT_RELEASED` (waiting list backfill offer).
+- Verified `mvn test` (`Tests run: 2, Failures: 0, Errors: 0`).
+
+## Phase 7: Voice & Omnichannel Communication — NEXT
+- Implement WhatsApp Cloud API webhook + verification, voice note & telephony adapters, and human conversation takeover.

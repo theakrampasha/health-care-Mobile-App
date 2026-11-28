@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,18 +18,21 @@ public class AppointmentService {
     private final DoctorRepository doctorRepository;
     private final PatientRepository patientRepository;
     private final AuditLogRepository auditLogRepository;
+    private final AutomationEngineService automationEngineService;
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
             AppointmentSlotRepository slotRepository,
             DoctorRepository doctorRepository,
             PatientRepository patientRepository,
-            AuditLogRepository auditLogRepository) {
+            AuditLogRepository auditLogRepository,
+            AutomationEngineService automationEngineService) {
         this.appointmentRepository = appointmentRepository;
         this.slotRepository = slotRepository;
         this.doctorRepository = doctorRepository;
         this.patientRepository = patientRepository;
         this.auditLogRepository = auditLogRepository;
+        this.automationEngineService = automationEngineService;
     }
 
     @Transactional
@@ -94,6 +98,11 @@ public class AppointmentService {
         auditLogRepository.save(new AuditLog(
                 hospitalId, actorUserId, "APPOINTMENT_BOOKED", "Appointment",
                 saved.getBookingCode(), "Slot " + slot.getId() + " via " + saved.getBookingChannel()));
+        automationEngineService.dispatchEvent(hospitalId, "APPOINTMENT_CREATED", Map.of(
+                "appointmentId", saved.getId(),
+                "patientId", saved.getPatientId(),
+                "bookingCode", saved.getBookingCode(),
+                "tokenNumber", saved.getTokenNumber()));
         return saved;
     }
 
@@ -116,6 +125,10 @@ public class AppointmentService {
         auditLogRepository.save(new AuditLog(
                 hospitalId, actorUserId, "APPOINTMENT_CANCELLED", "Appointment",
                 saved.getBookingCode(), "Released slot " + slot.getId()));
+        automationEngineService.dispatchEvent(hospitalId, "APPOINTMENT_SLOT_RELEASED", Map.of(
+                "doctorId", saved.getDoctorId(),
+                "slotId", slot.getId(),
+                "date", saved.getAppointmentDate().toString()));
         return saved;
     }
 
