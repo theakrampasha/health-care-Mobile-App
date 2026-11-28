@@ -2,8 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants/demo_data.dart';
 import '../models/chat_message_model.dart';
 import '../models/doctor_model.dart';
+import '../services/ai_chat_api_service.dart';
 
 class AiChatProvider extends ChangeNotifier {
+  final AiChatApiService? _api;
+  final String _sessionId = 'app-${DateTime.now().millisecondsSinceEpoch}';
+
+  AiChatProvider({this._api});
+
   String _selectedLanguage = 'English';
   bool _isTyping = false;
   bool _escalatedToHuman = false;
@@ -12,7 +18,7 @@ class AiChatProvider extends ChangeNotifier {
       id: 'm-1',
       sender: ChatSender.ai,
       text:
-          'Hello! I am MediConnect AI Assistant (Demo Mode). I can help you find doctors, check real-time slots, book or reschedule appointments, and check your queue token.',
+          'Hello! I am MediConnect AI Assistant. I can help you find doctors, check real-time slots, book or reschedule appointments, and check your queue token.',
       timestamp: DateTime.now(),
     ),
   ];
@@ -27,7 +33,7 @@ class AiChatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> sendMessage(String text) async {
+  Future<void> sendMessage(String text, {int hospitalId = 1, int? patientId}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
 
@@ -40,7 +46,35 @@ class AiChatProvider extends ChangeNotifier {
     _isTyping = true;
     notifyListeners();
 
-    await Future.delayed(const Duration(milliseconds: 700));
+    if (_api != null) {
+      try {
+        final data = await _api.sendMessage(
+          sessionId: _sessionId,
+          hospitalId: hospitalId,
+          patientId: patientId,
+          message: trimmed,
+          language: _selectedLanguage,
+        );
+        _isTyping = false;
+        final escalated = data['escalated_to_human'] as bool? ?? false;
+        if (escalated) _escalatedToHuman = true;
+        _messages.add(ChatMessageModel(
+          id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
+          sender: ChatSender.ai,
+          text: data['reply'] as String? ?? 'Done.',
+          timestamp: DateTime.now(),
+          cardType: escalated
+              ? ChatCardType.humanEscalation
+              : ChatCardType.none,
+        ));
+        notifyListeners();
+        return;
+      } catch (_) {
+        // Fall through to Demo Mode fallback if FastAPI is offline.
+      }
+    }
+
+    await Future.delayed(const Duration(milliseconds: 500));
     _isTyping = false;
 
     final lower = trimmed.toLowerCase();
@@ -75,26 +109,18 @@ class AiChatProvider extends ChangeNotifier {
         id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
         sender: ChatSender.ai,
         text:
-            'I found ${doc.name} (${doc.department}) available today at MediConnect Super Specialty Hospital. Please select a verified slot to confirm:',
+            '[Demo Fallback] I found ${doc.name} (${doc.department}) available today. Please select a slot to confirm:',
         timestamp: DateTime.now(),
         cardType: ChatCardType.doctorRecommendation,
         recommendedDoctor: doc,
         suggestedSlots: doc.availableSlots.take(4).toList(),
-      ));
-    } else if (lower.contains('token') || lower.contains('queue')) {
-      _messages.add(ChatMessageModel(
-        id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
-        sender: ChatSender.ai,
-        text:
-            'Your active token C-14 with Dr. Ananya Rao is 3 patients away. Estimated waiting time is ~18 minutes.',
-        timestamp: DateTime.now(),
       ));
     } else {
       _messages.add(ChatMessageModel(
         id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
         sender: ChatSender.ai,
         text:
-            'I can help you book with Cardiology, General Medicine, Orthopedics, Pediatrics, or check your live token. Tap a quick action below or tell me which specialist you need.',
+            '[Demo Fallback] I can help you book with Cardiology, General Medicine, Orthopedics, or connect you to a human receptionist.',
         timestamp: DateTime.now(),
       ));
     }

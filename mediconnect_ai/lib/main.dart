@@ -7,6 +7,7 @@ import 'providers/auth_provider.dart';
 import 'providers/booking_provider.dart';
 import 'providers/hospital_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/ai_chat_api_service.dart';
 import 'services/api_client.dart';
 import 'services/auth_service.dart';
 import 'services/booking_api_service.dart';
@@ -50,7 +51,8 @@ class MediConnectApp extends StatelessWidget {
             create: (_) => HospitalProvider(api: hospitalApiService)),
         ChangeNotifierProvider(
             create: (_) => BookingProvider(api: bookingApiService)),
-        ChangeNotifierProvider(create: (_) => AiChatProvider()),
+        ChangeNotifierProvider(
+            create: (_) => AiChatProvider(api: AiChatApiService())),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProv, _) {
