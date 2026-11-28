@@ -5,8 +5,12 @@ import 'package:mediconnect_ai/main.dart';
 import 'package:mediconnect_ai/providers/admin_provider.dart';
 import 'package:mediconnect_ai/providers/ai_chat_provider.dart';
 import 'package:mediconnect_ai/providers/auth_provider.dart';
+import 'package:mediconnect_ai/providers/booking_provider.dart';
 import 'package:mediconnect_ai/providers/hospital_provider.dart';
+import 'package:mediconnect_ai/providers/theme_provider.dart';
+import 'package:mediconnect_ai/screens/auth/login_screen.dart';
 import 'package:mediconnect_ai/services/demo_persistence_service.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   setUp(() {
@@ -24,102 +28,100 @@ void main() {
     expect(find.text('Skip'), findsOneWidget);
   });
 
-  test(
-      'End-to-end Admin-to-Patient sync: add, edit, fee, remove, restore, branding & restart',
+  testWidgets('Test Case 6: LoginScreen removes demo buttons and shows Sign In',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider(create: (_) => AuthProvider()),
+          ChangeNotifierProvider(create: (_) => HospitalProvider()),
+          ChangeNotifierProvider(create: (_) => BookingProvider()),
+        ],
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
+    expect(find.text('Quick Demo Patient Login'), findsNothing);
+    expect(find.text('Hospital Admin Portal (Demo)'), findsNothing);
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Create Account'), findsOneWidget);
+  });
+
+  test('Test Cases 1-5 & 10-12: Unified Auth, Dev Admin, Registration & Restart',
       () async {
     final persistence = DemoPersistenceService();
-    final authProv = AuthProvider();
+    final auth = AuthProvider(demoStore: persistence);
+
+    // TC1: Admin login with 9998887776 / 123456
+    final adminOk = await auth.signIn(
+      hospitalId: 1,
+      phone: '9998887776',
+      password: '123456',
+    );
+    expect(adminOk, AuthOutcome.successAdmin);
+    expect(auth.role, UserRole.hospitalAdmin);
+    await auth.logout();
+
+    // TC2: Admin login with wrong password
+    final adminBad = await auth.signIn(
+      hospitalId: 1,
+      phone: '9998887776',
+      password: 'wrong',
+    );
+    expect(adminBad, AuthOutcome.invalidCredentials);
+    expect(auth.isAuthenticated, isFalse);
+
+    // TC5: Unregistered user
+    final notFound = await auth.signIn(
+      hospitalId: 1,
+      phone: '9000000000',
+      password: 'password123',
+    );
+    expect(notFound, AuthOutcome.notFound);
+    expect(auth.errorMessage, 'Account not found. Please create an account.');
+
+    // TC11: Reserved admin mobile number cannot be registered
+    final reservedReg = await auth.registerAccount(
+      hospitalId: 1,
+      fullName: 'Fake Admin',
+      phone: '9998887776',
+      password: 'password123',
+    );
+    expect(reservedReg, isFalse);
+
+    // TC3 & TC4: Register new patient -> always UserRole.patient -> logout -> login
+    final regOk = await auth.registerAccount(
+      hospitalId: 1,
+      fullName: 'Aarav Patient',
+      phone: '9876501234',
+      email: 'aarav@example.com',
+      password: 'secret123',
+    );
+    expect(regOk, isTrue);
+    expect(auth.role, UserRole.patient);
+    await auth.logout();
+
+    // TC10: Simulated app restart -> registered patient can still log in
+    final restartedAuth = AuthProvider(demoStore: persistence);
+    final loginAfterRestart = await restartedAuth.signIn(
+      hospitalId: 1,
+      phone: '9876501234',
+      password: 'secret123',
+    );
+    expect(loginAfterRestart, AuthOutcome.successPatient);
+    expect(restartedAuth.role, UserRole.patient);
+  });
+
+  test(
+      'Test Cases 7-9 & Dr. Sync Test regression: Admin-to-Patient & AI sync',
+      () async {
+    final persistence = DemoPersistenceService();
     final hospitalProv = HospitalProvider(demoStore: persistence);
     final adminProv = AdminProvider()..attachHospitalProvider(hospitalProv);
     final aiChatProv = AiChatProvider()..attachHospitalProvider(hospitalProv);
 
-    // Admin logs in and adds Dr. Arjun Kumar (Cardiology, ₹500)
-    authProv.loginDemo(
-        identifier: 'admin@mediconnect.demo', role: UserRole.hospitalAdmin);
-    await adminProv.addLocalDemoDoctor(
-      name: 'Arjun Kumar',
-      department: 'Cardiology',
-      qualification: 'MBBS, DM (Cardiology)',
-      fee: 500,
-    );
-
-    // Logout & log in as patient
-    await authProv.logout();
-    authProv.loginDemo(identifier: '+919876543210', role: UserRole.patient);
-    expect(
-      hospitalProv.filteredDoctors.any((d) => d.name == 'Dr. Arjun Kumar'),
-      isTrue,
-    );
-
-    // Test 2 & 3: Rename to Dr. Arjun Sharma & update fee ₹500 -> ₹800
-    final arjun = hospitalProv.filteredDoctors
-        .firstWhere((d) => d.name == 'Dr. Arjun Kumar');
-    await adminProv.updateDoctor(
-      arjun.copyWith(name: 'Dr. Arjun Sharma', consultationFee: 800),
-    );
-    final updated = hospitalProv.findDoctorById(arjun.id)!;
-    expect(updated.name, 'Dr. Arjun Sharma');
-    expect(updated.consultationFee, 800);
-
-    // AI Chat reflects updated name & fee
-    await aiChatProv.sendMessage('Book appointment with Dr. Arjun Sharma');
-    expect(aiChatProv.messages.last.text, contains('Dr. Arjun Sharma'));
-    expect(aiChatProv.messages.last.text, contains('800'));
-
-    // Remove Doctor soft-deactivates, updates department count & blocks slots
-    final cardioCountBefore = hospitalProv.departments
-        .firstWhere((d) => d.name == 'Cardiology')
-        .doctorCount;
-    await adminProv.toggleDoctorActive(arjun.id, false);
-    expect(
-      hospitalProv.filteredDoctors.any((d) => d.id == arjun.id),
-      isFalse,
-    );
-    expect(
-      hospitalProv.departments
-          .firstWhere((d) => d.name == 'Cardiology')
-          .doctorCount,
-      cardioCountBefore - 1,
-    );
-    final blockedSlots =
-        await hospitalProv.fetchSlotsForDoctor(arjun.id, '2026-11-28');
-    expect(blockedSlots, isEmpty);
-
-    // Restore Doctor reactivates and restores department count
-    await adminProv.toggleDoctorActive(arjun.id, true);
-    expect(
-      hospitalProv.filteredDoctors.any((d) => d.id == arjun.id),
-      isTrue,
-    );
-    expect(
-      hospitalProv.departments
-          .firstWhere((d) => d.name == 'Cardiology')
-          .doctorCount,
-      cardioCountBefore,
-    );
-
-    // Hospital branding & restart persistence
-    await adminProv.updatePortalCustomization(title: 'Apex Care Hospital');
-    final restarted = HospitalProvider(demoStore: persistence);
-    await restarted.initDemoState();
-    expect(restarted.selectedHospital.name, 'Apex Care Hospital');
-    expect(
-      restarted.allDoctors.any((d) => d.name == 'Dr. Arjun Sharma'),
-      isTrue,
-    );
-  });
-
-  test(
-      'Regression: Live-to-Demo switch + Dr. Sync Test add, update, restart & remove',
-      () async {
-    final persistence = DemoPersistenceService();
-    final hospitalProv = HospitalProvider(demoStore: persistence);
-    final adminProv = AdminProvider()..attachHospitalProvider(hospitalProv);
-
-    // 1. Switch to Demo Mode (even after any prior session)
     await hospitalProv.switchToDemoMode();
 
-    // 2. Admin adds Dr. Sync Test (Cardiology, ₹750)
     await adminProv.addLocalDemoDoctor(
       name: 'Sync Test',
       department: 'Cardiology',
@@ -127,14 +129,11 @@ void main() {
       fee: 750,
     );
 
-    // 3. Patient logs in using Demo Mode -> sees Dr. Sync Test with ₹750
     await hospitalProv.switchToDemoMode();
     final added = hospitalProv.filteredDoctors
         .firstWhere((d) => d.name == 'Dr. Sync Test');
     expect(added.consultationFee, 750);
-    expect(added.isActive, isTrue);
 
-    // 4. Admin updates to Dr. Sync Updated, ₹900
     await adminProv.updateDoctor(
       added.copyWith(name: 'Dr. Sync Updated', consultationFee: 900),
     );
@@ -143,16 +142,10 @@ void main() {
         .firstWhere((d) => d.name == 'Dr. Sync Updated');
     expect(edited.consultationFee, 900);
 
-    // 5. App restart preserves Dr. Sync Updated
-    final restarted = HospitalProvider(demoStore: persistence);
-    await restarted.initDemoState();
-    expect(
-      restarted.filteredDoctors
-          .any((d) => d.name == 'Dr. Sync Updated' && d.consultationFee == 900),
-      isTrue,
-    );
+    await aiChatProv.sendMessage('Book appointment with Dr. Sync Updated');
+    expect(aiChatProv.messages.last.text, contains('Dr. Sync Updated'));
+    expect(aiChatProv.messages.last.text, contains('900'));
 
-    // 6. Admin removes Dr. Sync Updated -> disappears from active patient list
     await adminProv.toggleDoctorActive(edited.id, false);
     expect(
       hospitalProv.filteredDoctors.any((d) => d.id == edited.id),

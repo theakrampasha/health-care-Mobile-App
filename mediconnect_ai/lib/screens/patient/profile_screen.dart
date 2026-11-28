@@ -49,16 +49,6 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.hub_outlined, color: AppTheme.secondary),
-              title: const Text('AI Command Center (Admin Preview)'),
-              subtitle: const Text('Monitor agents, escalations & automation'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push('/admin/ai-center'),
-            ),
-          ),
-          const SizedBox(height: 12),
           _MenuCard(
             items: [
               (

@@ -1,4 +1,6 @@
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 import '../screens/admin/admin_automation_screen.dart';
 import '../screens/admin/admin_customization_screen.dart';
 import '../screens/admin/admin_dashboard_screen.dart';
@@ -96,9 +98,21 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/admin/ai-center',
+      redirect: (context, state) {
+        final auth = context.read<AuthProvider>();
+        if (!auth.isAuthenticated) return '/login';
+        if (auth.role != UserRole.hospitalAdmin) return '/patient/home';
+        return null;
+      },
       builder: (context, state) => const AiCommandCenterScreen(),
     ),
     StatefulShellRoute.indexedStack(
+      redirect: (context, state) {
+        final auth = context.read<AuthProvider>();
+        if (!auth.isAuthenticated) return '/login';
+        if (auth.role != UserRole.hospitalAdmin) return '/patient/home';
+        return null;
+      },
       builder: (context, state, navigationShell) =>
           AdminShell(navigationShell: navigationShell),
       branches: [
