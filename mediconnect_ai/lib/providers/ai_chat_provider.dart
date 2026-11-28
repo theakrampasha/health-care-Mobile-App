@@ -1,14 +1,19 @@
 import 'package:material_ui/material_ui.dart';
-import '../core/constants/demo_data.dart';
 import '../models/chat_message_model.dart';
 import '../models/doctor_model.dart';
 import '../services/ai_chat_api_service.dart';
+import 'hospital_provider.dart';
 
 class AiChatProvider extends ChangeNotifier {
   final AiChatApiService? _api;
+  HospitalProvider? _hospitalProvider;
   final String _sessionId = 'app-${DateTime.now().millisecondsSinceEpoch}';
 
   AiChatProvider({this._api});
+
+  void attachHospitalProvider(HospitalProvider hospitalProvider) {
+    _hospitalProvider = hospitalProvider;
+  }
 
   String _selectedLanguage = 'English';
   bool _isTyping = false;
@@ -33,7 +38,8 @@ class AiChatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> sendMessage(String text, {int hospitalId = 1, int? patientId}) async {
+  Future<void> sendMessage(String text,
+      {int hospitalId = 1, int? patientId}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
 
@@ -70,11 +76,11 @@ class AiChatProvider extends ChangeNotifier {
         notifyListeners();
         return;
       } catch (_) {
-        // Fall through to Demo Mode fallback if FastAPI is offline.
+        // Fall through to Shared Demo Fallback if FastAPI is offline.
       }
     }
 
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 350));
     _isTyping = false;
 
     final lower = trimmed.toLowerCase();
@@ -103,24 +109,49 @@ class AiChatProvider extends ChangeNotifier {
     } else if (lower.contains('cardio') ||
         lower.contains('heart') ||
         lower.contains('book') ||
-        lower.contains('doctor')) {
-      final DoctorModel doc = DemoData.doctors.first;
-      _messages.add(ChatMessageModel(
-        id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
-        sender: ChatSender.ai,
-        text:
-            '[Demo Fallback] I found ${doc.name} (${doc.department}) available today. Please select a slot to confirm:',
-        timestamp: DateTime.now(),
-        cardType: ChatCardType.doctorRecommendation,
-        recommendedDoctor: doc,
-        suggestedSlots: doc.availableSlots.take(4).toList(),
-      ));
+        lower.contains('doctor') ||
+        lower.contains('fee')) {
+      final activeDocs = _hospitalProvider?.filteredDoctors ?? [];
+      final matched = activeDocs.cast<DoctorModel?>().firstWhere(
+            (d) =>
+                d != null &&
+                (lower.contains(d.name.toLowerCase()) ||
+                    lower.contains(d.department.toLowerCase())),
+            orElse: () => activeDocs.isNotEmpty ? activeDocs.first : null,
+          );
+
+      if (matched == null) {
+        _messages.add(ChatMessageModel(
+          id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
+          sender: ChatSender.ai,
+          text:
+              '[Shared Demo] No active doctors are currently available for booking.',
+          timestamp: DateTime.now(),
+        ));
+      } else {
+        final openSlots = matched.availableSlots
+            .where((s) => !matched.blockedSlots.contains(s))
+            .take(4)
+            .toList();
+        _messages.add(ChatMessageModel(
+          id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
+          sender: ChatSender.ai,
+          text:
+              '[Shared Demo] ${matched.name} (${matched.department}) • Fee: ₹${matched.consultationFee.toInt()}. Select a verified slot:',
+          timestamp: DateTime.now(),
+          cardType: ChatCardType.doctorRecommendation,
+          recommendedDoctor: matched,
+          suggestedSlots: openSlots,
+        ));
+      }
     } else {
+      final hospName =
+          _hospitalProvider?.selectedHospital.name ?? 'MediConnect Hospital';
       _messages.add(ChatMessageModel(
         id: 'ai-${DateTime.now().millisecondsSinceEpoch}',
         sender: ChatSender.ai,
         text:
-            '[Demo Fallback] I can help you book with Cardiology, General Medicine, Orthopedics, or connect you to a human receptionist.',
+            '[Shared Demo] Welcome to $hospName. Ask about any active doctor, consultation fee, or tap Human Receptionist.',
         timestamp: DateTime.now(),
       ));
     }
@@ -133,7 +164,7 @@ class AiChatProvider extends ChangeNotifier {
       id: 'ai-conf-${DateTime.now().millisecondsSinceEpoch}',
       sender: ChatSender.ai,
       text:
-          'Appointment confirmed with ${doctor.name} at $slot. Please complete the consultation fee (₹${doctor.consultationFee.toInt()}) or pay at reception.',
+          'Appointment confirmed with ${doctor.name} at $slot (₹${doctor.consultationFee.toInt()}).',
       timestamp: DateTime.now(),
       cardType: ChatCardType.bookingConfirmation,
       recommendedDoctor: doctor,

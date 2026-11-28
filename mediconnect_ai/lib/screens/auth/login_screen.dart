@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -134,23 +135,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       )
                     : const Text('Sign In (Live Backend)'),
               ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _handleDemoSignIn,
-                child: const Text('Quick Demo Patient Login'),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () {
-                  context.read<AuthProvider>().loginDemo(
-                        identifier: 'admin@mediconnect.demo',
-                        role: UserRole.hospitalAdmin,
-                      );
-                  context.go('/admin/dashboard');
-                },
-                icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
-                label: const Text('Hospital Admin Portal (Demo)'),
-              ),
+              if (kDebugMode) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _handleDemoSignIn,
+                  child: const Text('Quick Demo Patient Login'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    context.read<AuthProvider>().loginDemo(
+                          identifier: 'admin@mediconnect.demo',
+                          role: UserRole.hospitalAdmin,
+                        );
+                    context.go('/admin/dashboard');
+                  },
+                  icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+                  label: const Text('Hospital Admin Portal (Demo)'),
+                ),
+              ],
               const SizedBox(height: 8),
               const Center(child: ServerConfigButton()),
               const SizedBox(height: 16),

@@ -54,13 +54,27 @@ class MediConnectApp extends StatelessWidget {
         ChangeNotifierProvider(
             create: (_) => AuthProvider(authService: authService)),
         ChangeNotifierProvider(
-            create: (_) => HospitalProvider(api: hospitalApiService)),
+          create: (_) =>
+              HospitalProvider(api: hospitalApiService)..initDemoState(),
+        ),
         ChangeNotifierProvider(
             create: (_) => BookingProvider(api: bookingApiService)),
-        ChangeNotifierProvider(
-            create: (_) => AiChatProvider(api: AiChatApiService())),
-        ChangeNotifierProvider(
-            create: (_) => AdminProvider(api: adminApiService)),
+        ChangeNotifierProxyProvider<HospitalProvider, AiChatProvider>(
+          create: (_) => AiChatProvider(api: AiChatApiService()),
+          update: (_, hospital, aiChat) {
+            final chat = aiChat ?? AiChatProvider(api: AiChatApiService());
+            chat.attachHospitalProvider(hospital);
+            return chat;
+          },
+        ),
+        ChangeNotifierProxyProvider<HospitalProvider, AdminProvider>(
+          create: (_) => AdminProvider(api: adminApiService),
+          update: (_, hospital, admin) {
+            final prov = admin ?? AdminProvider(api: adminApiService);
+            prov.attachHospitalProvider(hospital);
+            return prov;
+          },
+        ),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProv, _) {

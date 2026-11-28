@@ -130,9 +130,30 @@ class _AdminCustomizationScreenState extends State<AdminCustomizationScreen> {
           ),
           const SizedBox(height: 20),
           OutlinedButton.icon(
-            onPressed: () {
-              admin.resetLocalDemoData();
-              _titleController.text = admin.customHospitalTitle;
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Reset Demo Data?'),
+                  content: const Text(
+                    'This will restore all hospital branding, doctors, departments, and rules to their default demonstration values.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Reset'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                await admin.resetLocalDemoData();
+                _titleController.text = admin.customHospitalTitle;
+              }
             },
             icon: const Icon(Icons.restore_rounded),
             label: const Text('Reset Local Demo & Customizations'),

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../config/theme.dart';
-import '../core/constants/demo_data.dart';
 import '../models/doctor_model.dart';
 import '../models/hospital_model.dart';
 import '../services/admin_api_service.dart';
+import 'hospital_provider.dart';
 
 class AdminAutomationRuleItem {
   final int id;
@@ -27,14 +27,18 @@ class AdminAutomationRuleItem {
 
 class AdminProvider extends ChangeNotifier {
   final AdminApiService? _api;
+  HospitalProvider? _hospitalProvider;
 
   AdminProvider({this._api});
+
+  void attachHospitalProvider(HospitalProvider hospitalProvider) {
+    _hospitalProvider = hospitalProvider;
+  }
 
   bool _isLoading = false;
   bool _isLiveConnected = false;
   String? _statusMessage;
 
-  // Live or fallback metrics
   int _totalRules = 6;
   int _totalExecutions = 14;
   int _totalAppointments = 28;
@@ -43,16 +47,12 @@ class AdminProvider extends ChangeNotifier {
   String _subscriptionStatus = 'ACTIVE';
   int _aiQuota = 50000;
 
-  // Customizable Hospital Portal preferences (Local UI state)
-  String _customHospitalTitle = 'MediConnect Super Specialty';
+  // Customizable Portal preferences
   Color _portalAccentColor = AppTheme.primary;
   bool _showAnalyticsCard = true;
   bool _showSubscriptionCard = true;
   bool _showKnowledgeModule = true;
 
-  // Local Demo + Live-synced collections
-  List<DoctorModel> _localDoctors = List.of(DemoData.doctors);
-  List<DepartmentModel> _localDepartments = List.of(DemoData.departments);
   List<Map<String, dynamic>> _knowledgeDocs = [
     {
       'title': 'OPD Timings & Emergency Policy',
@@ -62,7 +62,6 @@ class AdminProvider extends ChangeNotifier {
     },
   ];
   List<Map<String, dynamic>> _executions = [];
-
   List<AdminAutomationRuleItem> _automationRules = _defaultDemoRules();
 
   final Map<String, bool> _localAgentToggles = {
@@ -87,14 +86,16 @@ class AdminProvider extends ChangeNotifier {
   String get subscriptionStatus => _subscriptionStatus;
   int get aiQuota => _aiQuota;
 
-  String get customHospitalTitle => _customHospitalTitle;
+  String get customHospitalTitle =>
+      _hospitalProvider?.selectedHospital.name ?? 'MediConnect Super Specialty';
   Color get portalAccentColor => _portalAccentColor;
   bool get showAnalyticsCard => _showAnalyticsCard;
   bool get showSubscriptionCard => _showSubscriptionCard;
   bool get showKnowledgeModule => _showKnowledgeModule;
 
-  List<DoctorModel> get doctors => List.unmodifiable(_localDoctors);
-  List<DepartmentModel> get departments => List.unmodifiable(_localDepartments);
+  List<DoctorModel> get doctors => _hospitalProvider?.allDoctors ?? const [];
+  List<DepartmentModel> get departments =>
+      _hospitalProvider?.departments ?? const [];
   List<Map<String, dynamic>> get knowledgeDocs =>
       List.unmodifiable(_knowledgeDocs);
   List<Map<String, dynamic>> get executions => List.unmodifiable(_executions);
@@ -189,20 +190,21 @@ class AdminProvider extends ChangeNotifier {
         _aiQuota = (sub['aiMonthlyQuota'] as num?)?.toInt() ?? _aiQuota;
       }
 
+      await _hospitalProvider?.loadFromBackend();
       _isLiveConnected = true;
     } catch (_) {
       _isLiveConnected = false;
       _statusMessage =
-          'Backend admin APIs unavailable; showing Local Demo Mode.';
+          'Backend admin APIs unavailable; showing Shared Local Demo Mode.';
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<void> toggleAutomationRule(int ruleId, bool enabled) async {
+  Future<bool> toggleAutomationRule(int ruleId, bool enabled) async {
     final idx = _automationRules.indexWhere((r) => r.id == ruleId);
-    if (idx == -1) return;
+    if (idx == -1) return false;
 
     final rule = _automationRules[idx];
     if (_isLiveConnected && rule.isLivePersisted && _api != null) {
@@ -211,17 +213,20 @@ class AdminProvider extends ChangeNotifier {
         rule.enabled = enabled;
         _statusMessage = 'Saved rule "${rule.name}" to server.';
         notifyListeners();
-        return;
+        return true;
       } catch (_) {
-        _statusMessage = 'Failed to update rule on server.';
+        // Preserve previous confirmed state on failure
+        _statusMessage =
+            'Synchronization Failed: could not update "${rule.name}".';
         notifyListeners();
-        return;
+        return false;
       }
     }
 
     rule.enabled = enabled;
-    _statusMessage = 'Local Demo: "${rule.name}" updated locally only.';
+    _statusMessage = 'Demo Mode: "${rule.name}" updated locally.';
     notifyListeners();
+    return true;
   }
 
   void toggleLocalAgent(String name, bool enabled) {
@@ -229,16 +234,17 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Customizable Portal Controls (Local UI state)
-  void updatePortalCustomization({
+  Future<void> updatePortalCustomization({
     String? title,
     Color? accentColor,
     bool? showAnalytics,
     bool? showSubscription,
     bool? showKnowledge,
-  }) {
-    if (title != null && title.trim().isNotEmpty) {
-      _customHospitalTitle = title.trim();
+  }) async {
+    if (title != null && title.trim().isNotEmpty && _hospitalProvider != null) {
+      final current = _hospitalProvider!.selectedHospital;
+      await _hospitalProvider!
+          .updateHospitalInfo(current.copyWith(name: title.trim()));
     }
     if (accentColor != null) _portalAccentColor = accentColor;
     if (showAnalytics != null) _showAnalyticsCard = showAnalytics;
@@ -247,56 +253,71 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Local Demo CRUD (Explicitly does NOT pretend to persist to MySQL)
-  void addLocalDemoDepartment(String name) {
-    if (name.trim().isEmpty) return;
-    _localDepartments.add(DepartmentModel(
-      id: 'local-dept-${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
-      iconName: 'medical',
-      doctorCount: 0,
-    ));
+  Future<void> updateHospitalDetails(HospitalModel updated) async {
+    await _hospitalProvider?.updateHospitalInfo(updated);
     notifyListeners();
   }
 
-  void addLocalDemoDoctor({
+  Future<void> addLocalDemoDepartment(String name) async {
+    await _hospitalProvider?.addDepartment(name);
+    notifyListeners();
+  }
+
+  Future<void> toggleDepartmentActive(String deptId, bool active) async {
+    await _hospitalProvider?.toggleDepartmentActive(deptId, active);
+    notifyListeners();
+  }
+
+  Future<void> addLocalDemoDoctor({
     required String name,
     required String department,
     required String qualification,
     required double fee,
-  }) {
-    _localDoctors.insert(
-      0,
-      DoctorModel(
-        id: 'local-doc-${DateTime.now().millisecondsSinceEpoch}',
-        hospitalId: 'hosp-1',
-        name: name.trim().startsWith('Dr.') ? name.trim() : 'Dr. ${name.trim()}',
-        department: department,
-        qualification: qualification.trim().isEmpty ? 'MBBS, MD' : qualification,
-        experienceYears: 5,
-        consultationFee: fee,
-        rating: 4.8,
-        reviewCount: 0,
-        isAvailableToday: true,
-        nextAvailableLabel: 'Local Demo',
-        languages: const ['English'],
-        bio: 'Added in Local Demo Mode (not persisted to server).',
-        availableSlots: const ['10:00 AM', '11:00 AM'],
-      ),
+    int durationMinutes = 15,
+    String workingHours = '09:00 AM - 06:00 PM',
+    List<String> slots = const ['10:00 AM', '11:00 AM', '04:00 PM'],
+  }) async {
+    final doc = DoctorModel(
+      id: 'doc-${DateTime.now().millisecondsSinceEpoch}',
+      hospitalId: _hospitalProvider?.selectedHospital.id ?? 'hosp-1',
+      name: name.trim().startsWith('Dr.') ? name.trim() : 'Dr. ${name.trim()}',
+      department: department,
+      qualification: qualification.trim().isEmpty ? 'MBBS, MD' : qualification,
+      experienceYears: 5,
+      consultationFee: fee,
+      consultationDurationMinutes: durationMinutes,
+      rating: 4.8,
+      reviewCount: 0,
+      isAvailableToday: true,
+      isActive: true,
+      nextAvailableLabel: 'Today, ${slots.isNotEmpty ? slots.first : "10:00 AM"}',
+      workingHoursLabel: workingHours,
+      languages: const ['English'],
+      bio: 'Added via Hospital Admin Portal (Local Demo).',
+      availableSlots: slots,
     );
+    await _hospitalProvider?.addDoctor(doc);
     notifyListeners();
   }
 
-  void resetLocalDemoData() {
-    _localDoctors = List.of(DemoData.doctors);
-    _localDepartments = List.of(DemoData.departments);
+  Future<void> updateDoctor(DoctorModel updated) async {
+    await _hospitalProvider?.updateDoctor(updated);
+    notifyListeners();
+  }
+
+  Future<void> toggleDoctorActive(String doctorId, bool active) async {
+    await _hospitalProvider?.toggleDoctorActive(doctorId, active);
+    notifyListeners();
+  }
+
+  Future<void> resetLocalDemoData() async {
+    await _hospitalProvider?.resetDemoData();
     _automationRules = _defaultDemoRules();
-    _customHospitalTitle = 'MediConnect Super Specialty';
     _portalAccentColor = AppTheme.primary;
     _showAnalyticsCard = true;
     _showSubscriptionCard = true;
     _showKnowledgeModule = true;
-    _statusMessage = 'Local demo data reset.';
+    _statusMessage = 'Demo data reset to defaults.';
     notifyListeners();
   }
 }

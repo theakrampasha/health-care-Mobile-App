@@ -48,7 +48,7 @@ class DoctorsScreen extends StatelessWidget {
                               hospitalProv.selectDepartment('All'),
                         ),
                         const SizedBox(width: 6),
-                        ...hospitalProv.departments.map(
+                        ...hospitalProv.activeDepartments.map(
                           (d) => Padding(
                             padding: const EdgeInsets.only(right: 6),
                             child: ChoiceChip(

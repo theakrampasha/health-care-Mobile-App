@@ -9,6 +9,7 @@ import '../../services/ai_chat_api_service.dart';
 import '../../widgets/demo_banner.dart';
 import '../../widgets/doctor_card.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/sync_status_chip.dart';
 
 class PatientHomeScreen extends StatelessWidget {
   const PatientHomeScreen({super.key});
@@ -54,11 +55,19 @@ class PatientHomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-        children: [
-          const DemoBanner(),
-          const SizedBox(height: 14),
+      body: RefreshIndicator(
+        onRefresh: () => hospitalProv.loadFromBackend(),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          children: [
+            const DemoBanner(),
+            const SizedBox(height: 8),
+            SyncStatusChip(
+              status: hospitalProv.syncStatus,
+              lastUpdated: hospitalProv.lastUpdated,
+              onRetry: () => hospitalProv.loadFromBackend(),
+            ),
+            const SizedBox(height: 14),
 
           // Hospital Selector
           DropdownButtonFormField<String>(
@@ -259,7 +268,7 @@ class PatientHomeScreen extends StatelessWidget {
                     onSelected: (_) => hospitalProv.selectDepartment('All'),
                   ),
                 ),
-                ...hospitalProv.departments.map(
+                ...hospitalProv.activeDepartments.map(
                   (d) => Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
@@ -301,7 +310,8 @@ class PatientHomeScreen extends StatelessWidget {
                   onTap: () => context.push('/patient/doctor/${doc.id}'),
                 ),
               ),
-        ],
+          ],
+        ),
       ),
     );
   }

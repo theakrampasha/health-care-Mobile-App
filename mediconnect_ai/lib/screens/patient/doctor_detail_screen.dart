@@ -161,6 +161,14 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                 .bodyMedium
                 ?.copyWith(color: AppTheme.mutedText, height: 1.5),
           ),
+          const SizedBox(height: 8),
+          Text(
+            'Hours: ${doctor.workingHoursLabel} • ${doctor.consultationDurationMinutes} min/slot',
+            style: Theme.of(context)
+                .textTheme
+                .labelMedium
+                ?.copyWith(color: AppTheme.secondary),
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -237,7 +245,9 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: ElevatedButton(
-            onPressed: _selectedSlot == null || bookingProv.isLoading
+            onPressed: !doctor.isActive ||
+                    _selectedSlot == null ||
+                    bookingProv.isLoading
                 ? null
                 : () async {
                     final appt = await bookingProv.bookLiveOrDemo(
@@ -265,9 +275,11 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                     }
                   },
             child: Text(
-              _selectedSlot == null
-                  ? 'Select a Slot to Book'
-                  : 'Confirm Booking • ₹${doctor.consultationFee.toInt()}',
+              !doctor.isActive
+                  ? 'Doctor Currently Inactive'
+                  : _selectedSlot == null
+                      ? 'Select a Slot to Book'
+                      : 'Confirm Booking • ₹${doctor.consultationFee.toInt()}',
             ),
           ),
         ),
