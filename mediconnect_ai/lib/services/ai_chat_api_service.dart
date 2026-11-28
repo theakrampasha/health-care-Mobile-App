@@ -35,4 +35,56 @@ class AiChatApiService {
     );
     return res.data ?? {};
   }
+
+  Future<Map<String, dynamic>> testWhatsAppWebhook({
+    required String phone,
+    required String message,
+  }) async {
+    _dio.options.baseUrl = ApiConfig.aiBaseUrl;
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/webhooks/whatsapp',
+      data: {
+        'entry': [
+          {
+            'changes': [
+              {
+                'value': {
+                  'messages': [
+                    {
+                      'id': 'app-wa-${DateTime.now().millisecondsSinceEpoch}',
+                      'from': phone,
+                      'type': 'text',
+                      'text': {'body': message},
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+    );
+    return res.data ?? {};
+  }
+
+  Future<Map<String, dynamic>> testTelephonyTurn({
+    required String callerPhone,
+    required int hospitalId,
+    required String transcript,
+  }) async {
+    _dio.options.baseUrl = ApiConfig.aiBaseUrl;
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/webhooks/telephony',
+      data: {
+        'call_sid': 'APP-CALL-${DateTime.now().millisecondsSinceEpoch}',
+        'hospital_id': hospitalId,
+        'caller_phone': callerPhone,
+        'transcript': transcript,
+        'language': 'English',
+        'is_call_start': true,
+        'recording_consent': false,
+      },
+    );
+    return res.data ?? {};
+  }
 }

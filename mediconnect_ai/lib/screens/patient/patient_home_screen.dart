@@ -5,6 +5,7 @@ import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/booking_provider.dart';
 import '../../providers/hospital_provider.dart';
+import '../../services/ai_chat_api_service.dart';
 import '../../widgets/demo_banner.dart';
 import '../../widgets/doctor_card.dart';
 import '../../widgets/status_badge.dart';
@@ -149,34 +150,25 @@ class PatientHomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // Omnichannel Quick Actions (WhatsApp & Call Hospital - labeled Demo)
+          // Omnichannel Quick Actions (WhatsApp & AI Telephony)
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'WhatsApp Cloud API booking will connect in Phase 7.'),
-                      ),
-                    );
-                  },
+                  onPressed: () => _openWhatsAppDialog(context, auth.phone),
                   icon: const Icon(Icons.chat_outlined, size: 18),
-                  label: const Text('WhatsApp (Demo)'),
+                  label: const Text('WhatsApp AI'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                            'Hospital AI Desk: ${hospitalProv.selectedHospital.phone} (Phase 7)'),
-                      ),
-                    );
-                  },
+                  onPressed: () => _openCallDialog(
+                    context,
+                    auth.phone,
+                    hospitalProv.selectedHospital.phone,
+                    int.tryParse(hospitalProv.selectedHospital.id) ?? 1,
+                  ),
                   icon: const Icon(Icons.call_outlined, size: 18),
                   label: const Text('Call Hospital'),
                 ),
@@ -309,6 +301,136 @@ class PatientHomeScreen extends StatelessWidget {
                   onTap: () => context.push('/patient/doctor/${doc.id}'),
                 ),
               ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openWhatsAppDialog(BuildContext context, String phone) async {
+    final controller =
+        TextEditingController(text: 'Book a cardiologist appointment');
+    final messenger = ScaffoldMessenger.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('WhatsApp Cloud API (Phase 7)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Send a message to the /webhooks/whatsapp agent endpoint:',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(labelText: 'WhatsApp Message'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              try {
+                final res = await AiChatApiService().testWhatsAppWebhook(
+                  phone: phone,
+                  message: controller.text,
+                );
+                final results = (res['results'] as List?) ?? [];
+                final first = results.isNotEmpty
+                    ? results.first as Map<String, dynamic>
+                    : <String, dynamic>{};
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'WhatsApp AI (${first['delivery_status'] ?? 'ok'}): ${first['reply'] ?? 'Processed'}',
+                    ),
+                  ),
+                );
+              } catch (_) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Python AI service (port 8000) is offline. Start uvicorn to test WhatsApp AI.',
+                    ),
+                  ),
+                );
+              }
+            },
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCallDialog(
+    BuildContext context,
+    String callerPhone,
+    String hospitalPhone,
+    int hospitalId,
+  ) async {
+    final controller =
+        TextEditingController(text: 'Check doctor availability today');
+    final messenger = ScaffoldMessenger.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('AI Telephone Desk (Phase 7)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Hospital Phone: $hospitalPhone',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            const Text(
+              'Test the /webhooks/telephony AI voice desk:',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(labelText: 'Spoken Request'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              try {
+                final res = await AiChatApiService().testTelephonyTurn(
+                  callerPhone: callerPhone,
+                  hospitalId: hospitalId,
+                  transcript: controller.text,
+                );
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('AI Call Desk: ${res['reply'] ?? 'Connected'}'),
+                  ),
+                );
+              } catch (_) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Hospital Phone: $hospitalPhone (Start Python AI service on port 8000 for AI call test)',
+                    ),
+                  ),
+                );
+              }
+            },
+            child: const Text('Test AI Call'),
+          ),
         ],
       ),
     );
