@@ -7,22 +7,49 @@ import 'providers/auth_provider.dart';
 import 'providers/booking_provider.dart';
 import 'providers/hospital_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/api_client.dart';
+import 'services/auth_service.dart';
+import 'services/booking_api_service.dart';
+import 'services/hospital_api_service.dart';
 
 void main() {
-  runApp(const MediConnectApp());
+  final apiClient = ApiClient();
+  final authService = AuthService(apiClient);
+  final hospitalApiService = HospitalApiService(apiClient);
+  final bookingApiService = BookingApiService(apiClient);
+
+  runApp(
+    MediConnectApp(
+      authService: authService,
+      hospitalApiService: hospitalApiService,
+      bookingApiService: bookingApiService,
+    ),
+  );
 }
 
 class MediConnectApp extends StatelessWidget {
-  const MediConnectApp({super.key});
+  final AuthService? authService;
+  final HospitalApiService? hospitalApiService;
+  final BookingApiService? bookingApiService;
+
+  const MediConnectApp({
+    super.key,
+    this.authService,
+    this.hospitalApiService,
+    this.bookingApiService,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => HospitalProvider()),
-        ChangeNotifierProvider(create: (_) => BookingProvider()),
+        ChangeNotifierProvider(
+            create: (_) => AuthProvider(authService: authService)),
+        ChangeNotifierProvider(
+            create: (_) => HospitalProvider(api: hospitalApiService)),
+        ChangeNotifierProvider(
+            create: (_) => BookingProvider(api: bookingApiService)),
         ChangeNotifierProvider(create: (_) => AiChatProvider()),
       ],
       child: Consumer<ThemeProvider>(

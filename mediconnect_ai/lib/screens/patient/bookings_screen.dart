@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../config/theme.dart';
 import '../../models/appointment_model.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/booking_provider.dart';
 import '../../widgets/status_badge.dart';
 
@@ -52,6 +53,7 @@ class BookingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bookingProv = context.watch<BookingProvider>();
+    final isLive = context.watch<AuthProvider>().isLiveBackend;
     final upcoming = bookingProv.upcomingAppointments;
     final history = bookingProv.historyAppointments;
 
@@ -73,7 +75,8 @@ class BookingsScreen extends StatelessWidget {
               items: upcoming,
               emptyText: 'No upcoming appointments.',
               onShowQr: (a) => _showQrPass(context, a),
-              onCancel: (id) => bookingProv.cancelAppointment(id),
+              onCancel: (id) =>
+                  bookingProv.cancelAppointment(id, isLive: isLive),
               onReschedule: (id) =>
                   bookingProv.rescheduleAppointment(id, '05:30 PM'),
             ),

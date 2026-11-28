@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/booking_provider.dart';
+import '../../providers/hospital_provider.dart';
 import '../../widgets/demo_banner.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -13,18 +15,35 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _identifierController = TextEditingController(text: '+91 98765 43210');
-  final _otpController = TextEditingController(text: '123456');
-  bool _otpSent = false;
+  final _identifierController = TextEditingController(text: '+919876543210');
+  final _passwordController = TextEditingController();
 
   @override
   void dispose() {
     _identifierController.dispose();
-    _otpController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void _handleSignIn() {
+  Future<void> _handleLiveSignIn() async {
+    final auth = context.read<AuthProvider>();
+    final hospitalProv = context.read<HospitalProvider>();
+    final bookingProv = context.read<BookingProvider>();
+
+    final ok = await auth.loginLive(
+      hospitalId: 1,
+      phone: _identifierController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (ok) {
+      await hospitalProv.loadFromBackend();
+      await bookingProv.loadPatientAppointments(auth.patientId);
+      if (mounted) context.go('/patient/home');
+    }
+  }
+
+  void _handleDemoSignIn() {
     context.read<AuthProvider>().loginDemo(
           identifier: _identifierController.text,
           role: UserRole.patient,
@@ -34,6 +53,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -65,51 +86,52 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Sign in with your mobile number or email using OTP authentication.',
+                'Sign in to the Spring Boot backend or preview in Demo Mode.',
                 style: Theme.of(context)
                     .textTheme
                     .bodyMedium
                     ?.copyWith(color: AppTheme.mutedText),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
               TextField(
                 controller: _identifierController,
-                keyboardType: TextInputType.emailAddress,
+                keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
-                  labelText: 'Mobile Number or Email',
+                  labelText: 'Mobile Number',
                   prefixIcon: Icon(Icons.phone_android_rounded),
                 ),
               ),
-              if (_otpSent) ...[
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _otpController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: '6-Digit OTP (Demo: 123456)',
-                    prefixIcon: Icon(Icons.lock_outline_rounded),
-                  ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                ),
+              ),
+              if (auth.errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  auth.errorMessage!,
+                  style: const TextStyle(color: AppTheme.error, fontSize: 13),
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               ElevatedButton(
-                onPressed: () {
-                  if (!_otpSent) {
-                    setState(() => _otpSent = true);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Demo OTP sent (use 123456).'),
-                      ),
-                    );
-                  } else {
-                    _handleSignIn();
-                  }
-                },
-                child: Text(_otpSent ? 'Verify & Sign In' : 'Send OTP'),
+                onPressed: auth.isLoading ? null : _handleLiveSignIn,
+                child: auth.isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Sign In (Live Backend)'),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: _handleSignIn,
+                onPressed: _handleDemoSignIn,
                 child: const Text('Quick Demo Patient Login'),
               ),
               const SizedBox(height: 24),

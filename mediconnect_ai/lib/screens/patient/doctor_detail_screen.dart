@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../config/theme.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/booking_provider.dart';
 import '../../providers/hospital_provider.dart';
 import '../../widgets/status_badge.dart';
@@ -18,11 +19,36 @@ class DoctorDetailScreen extends StatefulWidget {
 
 class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
   int _selectedDayOffset = 0;
-  String? _selectedSlot;
+  ({int slotId, String label})? _selectedSlot;
+  List<({int slotId, String label})> _slots = [];
+  bool _loadingSlots = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSlots());
+  }
+
+  Future<void> _loadSlots() async {
+    setState(() => _loadingSlots = true);
+    final date = DateTime.now().add(Duration(days: _selectedDayOffset));
+    final dateIso = DateFormat('yyyy-MM-dd').format(date);
+    final slots = await context
+        .read<HospitalProvider>()
+        .fetchSlotsForDoctor(widget.doctorId, dateIso);
+    if (!mounted) return;
+    setState(() {
+      _slots = slots;
+      _selectedSlot = null;
+      _loadingSlots = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final hospitalProv = context.watch<HospitalProvider>();
+    final auth = context.watch<AuthProvider>();
+    final bookingProv = context.watch<BookingProvider>();
     final doctor = hospitalProv.findDoctorById(widget.doctorId);
 
     if (doctor == null) {
@@ -170,10 +196,10 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                       ],
                     ),
                     selected: selected,
-                    onSelected: (_) => setState(() {
-                      _selectedDayOffset = offset;
-                      _selectedSlot = null;
-                    }),
+                    onSelected: (_) {
+                      setState(() => _selectedDayOffset = offset);
+                      _loadSlots();
+                    },
                   ),
                 ),
               );
@@ -188,42 +214,55 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: doctor.availableSlots.map((slot) {
-              final isSelected = _selectedSlot == slot;
-              return ChoiceChip(
-                label: Text(slot),
-                selected: isSelected,
-                onSelected: (_) => setState(() => _selectedSlot = slot),
-              );
-            }).toList(),
-          ),
+          if (_loadingSlots)
+            const Center(child: CircularProgressIndicator())
+          else if (_slots.isEmpty)
+            const Text('No available slots on this date.')
+          else
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: _slots.map((slot) {
+                final isSelected = _selectedSlot?.slotId == slot.slotId;
+                return ChoiceChip(
+                  label: Text(slot.label),
+                  selected: isSelected,
+                  onSelected: (_) => setState(() => _selectedSlot = slot),
+                );
+              }).toList(),
+            ),
         ],
       ),
       bottomSheet: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: ElevatedButton(
-            onPressed: _selectedSlot == null
+            onPressed: _selectedSlot == null || bookingProv.isLoading
                 ? null
-                : () {
-                    final appt = context
-                        .read<BookingProvider>()
-                        .bookDemoAppointment(
-                          hospital: hospitalProv.selectedHospital,
-                          doctor: doctor,
-                          date: selectedDate,
-                          slotLabel: _selectedSlot!,
-                        );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                            'Booked ${appt.id} (Token ${appt.tokenNumber})'),
-                      ),
+                : () async {
+                    final appt = await bookingProv.bookLiveOrDemo(
+                      hospital: hospitalProv.selectedHospital,
+                      doctor: doctor,
+                      date: selectedDate,
+                      slotId: _selectedSlot!.slotId,
+                      slotLabel: _selectedSlot!.label,
+                      patientId: auth.patientId,
+                      isLive: auth.isLiveBackend,
                     );
-                    context.go('/patient/bookings');
+                    if (!context.mounted) return;
+                    if (appt != null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                              'Booked ${appt.id} (Token ${appt.tokenNumber})'),
+                        ),
+                      );
+                      context.go('/patient/bookings');
+                    } else if (bookingProv.errorMessage != null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(bookingProv.errorMessage!)),
+                      );
+                    }
                   },
             child: Text(
               _selectedSlot == null

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/hospital_provider.dart';
 import '../../widgets/demo_banner.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -15,17 +17,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _registerLive() async {
+    final auth = context.read<AuthProvider>();
+    final hospitalProv = context.read<HospitalProvider>();
+    final ok = await auth.registerLive(
+      hospitalId: 1,
+      fullName: _nameController.text,
+      phone: _phoneController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (ok) {
+      await hospitalProv.loadFromBackend();
+      if (mounted) context.go('/patient/home');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
     return Scaffold(
       appBar: AppBar(title: const Text('Patient Registration')),
       body: SafeArea(
@@ -42,7 +65,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   prefixIcon: Icon(Icons.person_outline_rounded),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               TextField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
@@ -51,7 +74,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   prefixIcon: Icon(Icons.phone_outlined),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               TextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
@@ -60,17 +83,45 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Password',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                ),
+              ),
+              if (auth.errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  auth.errorMessage!,
+                  style: const TextStyle(color: AppTheme.error, fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 24),
               ElevatedButton(
+                onPressed: auth.isLoading ? null : _registerLive,
+                child: auth.isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Register (Live Backend)'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
                 onPressed: () {
-                  context.read<AuthProvider>().registerDemo(
-                        name: _nameController.text,
-                        phone: _phoneController.text,
-                        email: _emailController.text,
-                      );
+                  auth.registerDemo(
+                    name: _nameController.text,
+                    phone: _phoneController.text,
+                    email: _emailController.text,
+                  );
                   context.go('/patient/home');
                 },
-                child: const Text('Register & Continue'),
+                child: const Text('Continue in Demo Mode'),
               ),
             ],
           ),
