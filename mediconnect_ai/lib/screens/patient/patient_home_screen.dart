@@ -309,7 +309,7 @@ class PatientHomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          ...hospitalProv.filteredDoctors.take(3).map(
+          ...hospitalProv.filteredDoctors.map(
                 (doc) => DoctorCard(
                   doctor: doc,
                   onTap: () => context.push('/patient/doctor/${doc.id}'),

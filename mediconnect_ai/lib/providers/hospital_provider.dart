@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import '../core/constants/demo_data.dart';
 import '../models/doctor_model.dart';
 import '../models/hospital_model.dart';
@@ -62,10 +62,26 @@ class HospitalProvider extends ChangeNotifier {
     }).toList();
   }
 
+  Future<void> switchToDemoMode() async {
+    _isLive = false;
+    _syncStatus = SyncStatus.demoMode;
+    await initDemoState();
+    if (kDebugMode) {
+      debugPrint(
+          '[PROVIDER] Switched to Demo Mode. Active doctors=${filteredDoctors.length}');
+    }
+    notifyListeners();
+  }
+
   Future<void> initDemoState() async {
     if (_isLive) return;
     final saved = await _demoStore.loadDemoState();
-    if (saved == null) return;
+    if (saved == null) {
+      if (kDebugMode) {
+        debugPrint('[REPOSITORY] No saved demo state; using default seed.');
+      }
+      return;
+    }
     try {
       final hList = (saved['hospitals'] as List?)
           ?.map((e) => HospitalModel.fromJson(e as Map<String, dynamic>))
@@ -83,7 +99,12 @@ class HospitalProvider extends ChangeNotifier {
       }
       if (dList != null && dList.isNotEmpty) _departments = dList;
       if (docList != null && docList.isNotEmpty) _doctors = docList;
+      _recomputeDepartmentCounts();
       _lastUpdated = DateTime.now();
+      if (kDebugMode) {
+        debugPrint(
+            '[REPOSITORY] Loaded saved demo state: doctors=${_doctors.length}');
+      }
       notifyListeners();
     } catch (_) {}
   }
@@ -95,6 +116,10 @@ class HospitalProvider extends ChangeNotifier {
       'departments': _departments.map((d) => d.toJson()).toList(),
       'doctors': _doctors.map((d) => d.toJson()).toList(),
     });
+    if (kDebugMode) {
+      debugPrint(
+          '[REPOSITORY] Demo state persisted locally: doctors=${_doctors.length}');
+    }
   }
 
   Future<void> loadFromBackend() async {

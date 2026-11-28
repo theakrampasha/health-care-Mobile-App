@@ -108,4 +108,55 @@ void main() {
       isTrue,
     );
   });
+
+  test(
+      'Regression: Live-to-Demo switch + Dr. Sync Test add, update, restart & remove',
+      () async {
+    final persistence = DemoPersistenceService();
+    final hospitalProv = HospitalProvider(demoStore: persistence);
+    final adminProv = AdminProvider()..attachHospitalProvider(hospitalProv);
+
+    // 1. Switch to Demo Mode (even after any prior session)
+    await hospitalProv.switchToDemoMode();
+
+    // 2. Admin adds Dr. Sync Test (Cardiology, ₹750)
+    await adminProv.addLocalDemoDoctor(
+      name: 'Sync Test',
+      department: 'Cardiology',
+      qualification: 'MBBS, DM (Cardiology)',
+      fee: 750,
+    );
+
+    // 3. Patient logs in using Demo Mode -> sees Dr. Sync Test with ₹750
+    await hospitalProv.switchToDemoMode();
+    final added = hospitalProv.filteredDoctors
+        .firstWhere((d) => d.name == 'Dr. Sync Test');
+    expect(added.consultationFee, 750);
+    expect(added.isActive, isTrue);
+
+    // 4. Admin updates to Dr. Sync Updated, ₹900
+    await adminProv.updateDoctor(
+      added.copyWith(name: 'Dr. Sync Updated', consultationFee: 900),
+    );
+    await hospitalProv.switchToDemoMode();
+    final edited = hospitalProv.filteredDoctors
+        .firstWhere((d) => d.name == 'Dr. Sync Updated');
+    expect(edited.consultationFee, 900);
+
+    // 5. App restart preserves Dr. Sync Updated
+    final restarted = HospitalProvider(demoStore: persistence);
+    await restarted.initDemoState();
+    expect(
+      restarted.filteredDoctors
+          .any((d) => d.name == 'Dr. Sync Updated' && d.consultationFee == 900),
+      isTrue,
+    );
+
+    // 6. Admin removes Dr. Sync Updated -> disappears from active patient list
+    await adminProv.toggleDoctorActive(edited.id, false);
+    expect(
+      hospitalProv.filteredDoctors.any((d) => d.id == edited.id),
+      isFalse,
+    );
+  });
 }

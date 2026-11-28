@@ -49,12 +49,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _handleDemoSignIn() {
-    context.read<AuthProvider>().loginDemo(
-          identifier: _identifierController.text,
-          role: UserRole.patient,
-        );
-    context.go('/patient/home');
+  Future<void> _handleDemoSignIn() async {
+    final auth = context.read<AuthProvider>();
+    final hospitalProv = context.read<HospitalProvider>();
+    auth.loginDemo(
+      identifier: _identifierController.text,
+      role: UserRole.patient,
+    );
+    await hospitalProv.switchToDemoMode();
+    if (mounted) context.go('/patient/home');
   }
 
   @override
@@ -143,12 +146,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
-                  onPressed: () {
-                    context.read<AuthProvider>().loginDemo(
-                          identifier: 'admin@mediconnect.demo',
-                          role: UserRole.hospitalAdmin,
-                        );
-                    context.go('/admin/dashboard');
+                  onPressed: () async {
+                    final auth = context.read<AuthProvider>();
+                    final hospitalProv = context.read<HospitalProvider>();
+                    auth.loginDemo(
+                      identifier: 'admin@mediconnect.demo',
+                      role: UserRole.hospitalAdmin,
+                    );
+                    await hospitalProv.switchToDemoMode();
+                    if (context.mounted) context.go('/admin/dashboard');
                   },
                   icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
                   label: const Text('Hospital Admin Portal (Demo)'),
