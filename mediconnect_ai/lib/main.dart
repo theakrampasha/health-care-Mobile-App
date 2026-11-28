@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'config/routes.dart';
 import 'config/theme.dart';
+import 'providers/admin_provider.dart';
 import 'providers/ai_chat_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/booking_provider.dart';
 import 'providers/hospital_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/admin_api_service.dart';
 import 'services/ai_chat_api_service.dart';
 import 'services/api_client.dart';
 import 'services/auth_service.dart';
@@ -18,12 +20,14 @@ void main() {
   final authService = AuthService(apiClient);
   final hospitalApiService = HospitalApiService(apiClient);
   final bookingApiService = BookingApiService(apiClient);
+  final adminApiService = AdminApiService(apiClient);
 
   runApp(
     MediConnectApp(
       authService: authService,
       hospitalApiService: hospitalApiService,
       bookingApiService: bookingApiService,
+      adminApiService: adminApiService,
     ),
   );
 }
@@ -32,12 +36,14 @@ class MediConnectApp extends StatelessWidget {
   final AuthService? authService;
   final HospitalApiService? hospitalApiService;
   final BookingApiService? bookingApiService;
+  final AdminApiService? adminApiService;
 
   const MediConnectApp({
     super.key,
     this.authService,
     this.hospitalApiService,
     this.bookingApiService,
+    this.adminApiService,
   });
 
   @override
@@ -53,6 +59,8 @@ class MediConnectApp extends StatelessWidget {
             create: (_) => BookingProvider(api: bookingApiService)),
         ChangeNotifierProvider(
             create: (_) => AiChatProvider(api: AiChatApiService())),
+        ChangeNotifierProvider(
+            create: (_) => AdminProvider(api: adminApiService)),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProv, _) {

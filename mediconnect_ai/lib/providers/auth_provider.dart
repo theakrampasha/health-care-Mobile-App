@@ -60,6 +60,10 @@ class AuthProvider extends ChangeNotifier {
       _hospitalId = (data['hospitalId'] as num).toInt();
       _userName = data['fullName'] as String? ?? _userName;
       _phone = phone.trim();
+      final roles = (data['roles'] as List?)?.map((e) => e.toString()).toList() ?? [];
+      _role = roles.contains('ROLE_HOSPITAL_ADMIN')
+          ? UserRole.hospitalAdmin
+          : UserRole.patient;
       _isLoading = false;
       notifyListeners();
       return true;

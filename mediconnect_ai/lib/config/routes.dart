@@ -1,4 +1,9 @@
 import 'package:go_router/go_router.dart';
+import '../screens/admin/admin_automation_screen.dart';
+import '../screens/admin/admin_customization_screen.dart';
+import '../screens/admin/admin_dashboard_screen.dart';
+import '../screens/admin/admin_operations_screen.dart';
+import '../screens/admin/admin_shell.dart';
 import '../screens/admin/ai_command_center_screen.dart';
 import '../screens/ai_assistant/ai_chat_screen.dart';
 import '../screens/ai_assistant/ai_voice_screen.dart';
@@ -92,6 +97,44 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/admin/ai-center',
       builder: (context, state) => const AiCommandCenterScreen(),
+    ),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          AdminShell(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/admin/dashboard',
+              builder: (context, state) => const AdminDashboardScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/admin/operations',
+              builder: (context, state) => const AdminOperationsScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/admin/ai-rules',
+              builder: (context, state) => const AdminAutomationScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/admin/customize',
+              builder: (context, state) => const AdminCustomizationScreen(),
+            ),
+          ],
+        ),
+      ],
     ),
   ],
 );

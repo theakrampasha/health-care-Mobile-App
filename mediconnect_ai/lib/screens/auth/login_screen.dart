@@ -39,6 +39,10 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     if (ok) {
       await hospitalProv.loadFromBackend();
+      if (auth.role == UserRole.hospitalAdmin) {
+        if (mounted) context.go('/admin/dashboard');
+        return;
+      }
       await bookingProv.loadPatientAppointments(auth.patientId);
       if (mounted) context.go('/patient/home');
     }
@@ -134,6 +138,18 @@ class _LoginScreenState extends State<LoginScreen> {
               OutlinedButton(
                 onPressed: _handleDemoSignIn,
                 child: const Text('Quick Demo Patient Login'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () {
+                  context.read<AuthProvider>().loginDemo(
+                        identifier: 'admin@mediconnect.demo',
+                        role: UserRole.hospitalAdmin,
+                      );
+                  context.go('/admin/dashboard');
+                },
+                icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+                label: const Text('Hospital Admin Portal (Demo)'),
               ),
               const SizedBox(height: 8),
               const Center(child: ServerConfigButton()),
