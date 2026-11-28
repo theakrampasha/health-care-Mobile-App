@@ -1,0 +1,35 @@
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Flutter / Dart
+mediconnect_ai/.dart_tool/
+mediconnect_ai/.flutter-plugins
+mediconnect_ai/.flutter-plugins-dependencies
+mediconnect_ai/build/
+mediconnect_ai/.packages
+mediconnect_ai/android/.gradle/
+mediconnect_ai/android/local.properties
+mediconnect_ai/android/app/debug/
+mediconnect_ai/android/app/profile/
+mediconnect_ai/android/app/release/
+
+# Java / Spring Boot
+backend/target/
+*.jar
+*.war
+
+# Python / FastAPI
+agentic_ai_service/.venv/
+agentic_ai_service/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets & Env
+.env
+*.env
+!.env.example
+google-services.json

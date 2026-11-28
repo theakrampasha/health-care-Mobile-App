@@ -1,0 +1,316 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../../config/theme.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/booking_provider.dart';
+import '../../providers/hospital_provider.dart';
+import '../../widgets/demo_banner.dart';
+import '../../widgets/doctor_card.dart';
+import '../../widgets/status_badge.dart';
+
+class PatientHomeScreen extends StatelessWidget {
+  const PatientHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final hospitalProv = context.watch<HospitalProvider>();
+    final bookingProv = context.watch<BookingProvider>();
+    final upcoming = bookingProv.upcomingAppointments;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Hello, ${auth.userName.split(' ').first}',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              hospitalProv.selectedHospital.branchName,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppTheme.mutedText),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('2 Demo Notifications: Token C-14 update & Reminder'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.notifications_outlined),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: [
+          const DemoBanner(),
+          const SizedBox(height: 14),
+
+          // Hospital Selector
+          DropdownButtonFormField<String>(
+            initialValue: hospitalProv.selectedHospital.id,
+            decoration: const InputDecoration(
+              labelText: 'Selected Hospital & Branch',
+              prefixIcon: Icon(Icons.local_hospital_outlined),
+            ),
+            items: hospitalProv.hospitals
+                .map((h) => DropdownMenuItem(
+                      value: h.id,
+                      child: Text(
+                        '${h.name} (${h.branchName})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ))
+                .toList(),
+            onChanged: (id) {
+              if (id == null) return;
+              final h = hospitalProv.hospitals.firstWhere((e) => e.id == id);
+              hospitalProv.selectHospital(h);
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // AI Appointment Booking Hero Card
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppTheme.primary, AppTheme.secondary],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.auto_awesome_rounded,
+                        color: Colors.white, size: 22),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Book with MediConnect AI',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Ask in English, Kannada, or Hindi to find doctors, check real-time slots, and book instantly.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.92),
+                      ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppTheme.primary,
+                        ),
+                        onPressed: () => context.go('/patient/ai-chat'),
+                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                        label: const Text('Talk to AI'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => context.push('/patient/ai-voice'),
+                      icon: const Icon(Icons.mic_rounded, size: 18),
+                      label: const Text('Voice'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Omnichannel Quick Actions (WhatsApp & Call Hospital - labeled Demo)
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                            'WhatsApp Cloud API booking will connect in Phase 7.'),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.chat_outlined, size: 18),
+                  label: const Text('WhatsApp (Demo)'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                            'Hospital AI Desk: ${hospitalProv.selectedHospital.phone} (Phase 7)'),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.call_outlined, size: 18),
+                  label: const Text('Call Hospital'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Live Token & Upcoming Appointment
+          if (upcoming.isNotEmpty) ...[
+            Text(
+              'Upcoming & Live Token',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        StatusBadge(
+                          label: 'Token ${upcoming.first.tokenNumber}',
+                          color: AppTheme.secondary,
+                        ),
+                        const SizedBox(width: 8),
+                        StatusBadge(
+                          label:
+                              '~${upcoming.first.estimatedWaitMinutes} min wait',
+                          color: AppTheme.accent,
+                        ),
+                        const Spacer(),
+                        Text(
+                          upcoming.first.slotLabel,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      upcoming.first.doctorName,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      '${upcoming.first.department} • ${upcoming.first.hospitalName}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: AppTheme.mutedText),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+
+          // Departments
+          Text(
+            'Departments',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: const Text('All'),
+                    selected: hospitalProv.selectedDepartment == 'All',
+                    onSelected: (_) => hospitalProv.selectDepartment('All'),
+                  ),
+                ),
+                ...hospitalProv.departments.map(
+                  (d) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(d.name),
+                      selected: hospitalProv.selectedDepartment == d.name,
+                      onSelected: (_) {
+                        hospitalProv.selectDepartment(d.name);
+                        context.go('/patient/doctors');
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Available Doctors
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Available Doctors',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              TextButton(
+                onPressed: () => context.go('/patient/doctors'),
+                child: const Text('See All'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ...hospitalProv.filteredDoctors.take(3).map(
+                (doc) => DoctorCard(
+                  doctor: doc,
+                  onTap: () => context.push('/patient/doctor/${doc.id}'),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
