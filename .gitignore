@@ -4,6 +4,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.iml
+*.swp
+*.swo
 
 # Flutter / Dart
 mediconnect_ai/.dart_tool/
@@ -16,20 +18,45 @@ mediconnect_ai/android/local.properties
 mediconnect_ai/android/app/debug/
 mediconnect_ai/android/app/profile/
 mediconnect_ai/android/app/release/
+*.apk
+*.aab
 
-# Java / Spring Boot
+# Android Signing & Keys
+*.jks
+*.keystore
+key.properties
+*.pem
+*.cer
+
+# Java / Spring Boot / Gradle
+backend/.gradle/
+backend/build/
 backend/target/
 *.jar
 *.war
 
 # Python / FastAPI
 agentic_ai_service/.venv/
+agentic_ai_service/venv/
 agentic_ai_service/__pycache__/
+agentic_ai_service/.pytest_cache/
+agentic_ai_service/.mypy_cache/
 *.pyc
-.pytest_cache/
+*.pyo
+*.pyd
+*.log
 
-# Secrets & Env
+# Environment Files & Secrets
 .env
+.env.local
+.env.production
 *.env
 !.env.example
 google-services.json
+
+# Database & Runtime Generated Data
+*.sql~
+*.bak
+*.dump
+database/backups/
+data/
